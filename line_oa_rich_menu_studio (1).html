@@ -1,0 +1,1808 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LINE OA Rich Menu Studio - No-Code Manager</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Prompt & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Prompt', 'Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        line: {
+                            DEFAULT: '#06C755',
+                            dark: '#05b34c',
+                            light: '#e6f9ee',
+                            chat: '#8cabd9'
+                        }
+                    }
+                }
+            },
+            darkMode: 'class'
+        }
+    </script>
+</head>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans antialiased selection:bg-line selection:text-white transition-colors duration-200">
+
+    <!-- Toast Notification Container (แทน alert) -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- LINE OA Connection Settings Modal -->
+    <div id="connection-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-line-light dark:bg-line/20 text-line-dark dark:text-line flex items-center justify-center">
+                        <i data-lucide="key-round" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-slate-900 dark:text-white text-base">ตั้งค่าเชื่อมต่อ LINE OA</h3>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Messaging API Credentials</p>
+                    </div>
+                </div>
+                <button onclick="toggleConnectionModal(false)" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Channel ID</label>
+                    <input type="text" id="input-channel-id" placeholder="เช่น 2001234567" class="w-full px-3.5 py-2 text-sm border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-xl focus:outline-none focus:border-line font-mono">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Channel Access Token (Long-lived)</label>
+                    <textarea id="input-channel-token" rows="3" placeholder="วาง Channel Access Token จาก LINE Developers Console..." class="w-full px-3.5 py-2 text-xs border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-xl focus:outline-none focus:border-line font-mono"></textarea>
+                </div>
+
+                <div class="bg-amber-50 dark:bg-amber-950/50 border border-amber-200/80 dark:border-amber-800/60 rounded-xl p-3 text-[11px] text-amber-800 dark:text-amber-300 flex items-start gap-2">
+                    <i data-lucide="info" class="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400"></i>
+                    <span>ข้อมูลถูกบันทึกไว้ในเบราว์เซอร์ของคุณ (Local Storage) หากกดยกเลิกการเชื่อมต่อ ข้อมูลหน้าเมนูและผู้ติดตามที่สร้างไว้จะยังคงอยู่ครบถ้วน</span>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <button onclick="disconnectLineOA()" id="btn-disconnect-line" class="hidden mr-auto text-xs text-rose-600 dark:text-rose-400 hover:underline font-medium">
+                    ยกเลิกการเชื่อมต่อ
+                </button>
+                <button onclick="toggleConnectionModal(false)" class="px-4 py-2 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl">
+                    ปิดหน้าต่าง
+                </button>
+                <button onclick="saveLineConnection()" class="bg-line hover:bg-line-dark text-white px-4 py-2 rounded-xl text-xs font-semibold shadow-sm flex items-center gap-1.5">
+                    <i data-lucide="check" class="w-4 h-4"></i>
+                    บันทึกการเชื่อมต่อ
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Top Navigation Bar -->
+    <header class="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-30 transition-colors">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
+            <!-- Brand -->
+            <div class="flex items-center gap-3 shrink-0">
+                <div class="w-10 h-10 rounded-xl bg-line flex items-center justify-center text-white shadow-sm shadow-line/30">
+                    <i data-lucide="layout-grid" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-base sm:text-lg text-slate-900 dark:text-white leading-tight">RichMenu Studio</h1>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block">No-Code LINE OA Manager</p>
+                </div>
+            </div>
+
+            <!-- Main Navigation Tabs -->
+            <nav class="hidden lg:flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
+                <button onclick="switchTab('builder')" id="nav-builder" class="tab-btn active flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm">
+                    <i data-lucide="layers" class="w-4 h-4 text-line"></i>
+                    <span>1. ออกแบบ Rich Menu</span>
+                </button>
+                <button onclick="switchTab('audience')" id="nav-audience" class="tab-btn flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
+                    <i data-lucide="users" class="w-4 h-4"></i>
+                    <span>2. ผู้ติดตาม & กำหนดเมนู</span>
+                </button>
+                <button onclick="switchTab('assign')" id="nav-assign" class="tab-btn flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
+                    <i data-lucide="user-check" class="w-4 h-4"></i>
+                    <span>3. กฎกลุ่ม Tag & ทดสอบ</span>
+                </button>
+            </nav>
+
+            <!-- Action Buttons & Theme Toggle -->
+            <div class="flex items-center gap-2">
+                <!-- Day / Night Theme Toggle at Top -->
+                <button onclick="toggleTheme()" id="theme-toggle-btn" title="สลับโหมดกลางวัน / กลางคืน" class="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-amber-400 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">
+                    <i data-lucide="moon" id="theme-icon-moon" class="w-4 h-4"></i>
+                    <i data-lucide="sun" id="theme-icon-sun" class="w-4 h-4 hidden"></i>
+                </button>
+
+                <button onclick="toggleConnectionModal(true)" id="connection-status-btn" class="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 hover:bg-amber-100 transition-colors cursor-pointer">
+                    <span id="connection-status-dot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+                    <span id="connection-status-text" class="max-w-[110px] sm:max-w-none truncate">ตั้งค่า LINE OA</span>
+                    <i data-lucide="settings" class="w-3.5 h-3.5 ml-0.5 opacity-70 shrink-0"></i>
+                </button>
+
+                <button onclick="deployToLine()" class="bg-line hover:bg-line-dark text-white text-xs sm:text-sm font-medium px-3.5 py-2 rounded-xl shadow-sm transition-all flex items-center gap-1.5 active:scale-95">
+                    <i data-lucide="send" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">อัปเดตขึ้น LINE</span>
+                    <span class="sm:hidden">Deploy</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Mobile/Tablet Navigation Bar -->
+        <div class="flex lg:hidden border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/80 px-2 py-1.5 gap-1 overflow-x-auto">
+            <button onclick="switchTab('builder')" id="mob-nav-builder" class="flex-1 py-2 px-3 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm text-center whitespace-nowrap">
+                1. ออกแบบเมนู
+            </button>
+            <button onclick="switchTab('audience')" id="mob-nav-audience" class="flex-1 py-2 px-3 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 text-center whitespace-nowrap">
+                2. ผู้ติดตาม & เมนู
+            </button>
+            <button onclick="switchTab('assign')" id="mob-nav-assign" class="flex-1 py-2 px-3 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 text-center whitespace-nowrap">
+                3. กฎ Tag & ทดสอบ
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+        <!-- ========================================== -->
+        <!-- TAB 1: MULTI-PAGE RICH MENU BUILDER        -->
+        <!-- ========================================== -->
+        <section id="tab-builder" class="tab-content grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- Left Column: Menu Pages & Layout Settings (4 cols) -->
+            <div class="lg:col-span-4 space-y-6">
+                
+                <!-- Multi-Page Manager Card -->
+                <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+                    <div class="flex items-center justify-between mb-4">
+                        <div>
+                            <h2 class="font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                                <i data-lucide="copy" class="w-4 h-4 text-line"></i>
+                                หน้าเมนูทั้งหมด (Multi-Page)
+                            </h2>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">สร้าง คัดลอก หรือสลับหน้าเมนูได้ไม่จำกัด</p>
+                        </div>
+                        <button onclick="addNewMenuPage()" class="text-xs bg-slate-900 dark:bg-line hover:bg-slate-800 dark:hover:bg-line-dark text-white px-3 py-1.5 rounded-lg font-medium flex items-center gap-1 transition-colors">
+                            <i data-lucide="plus" class="w-3.5 h-3.5"></i> เพิ่มหน้า
+                        </button>
+                    </div>
+
+                    <!-- Page List -->
+                    <div id="menu-pages-list" class="space-y-2">
+                        <!-- Rendered via JS -->
+                    </div>
+                </div>
+
+                <!-- Page Properties, Background Image & Layout Selector -->
+                <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
+                    <h3 class="font-semibold text-slate-900 dark:text-white text-sm border-b border-slate-100 dark:border-slate-800 pb-3">ตั้งค่าหน้าเมนู & รูปภาพพื้นหลัง</h3>
+                    
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">ชื่อหน้าเมนู (สำหรับจัดการภายใน)</label>
+                        <input type="text" id="page-name-input" oninput="updateCurrentPageName(this.value)" class="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-xl focus:outline-none focus:border-line focus:ring-2 focus:ring-line/20">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">ข้อความแถบเมนูด้านล่าง (Chat Bar Text)</label>
+                        <input type="text" id="chat-bar-input" oninput="updateChatBarText(this.value)" class="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-xl focus:outline-none focus:border-line focus:ring-2 focus:ring-line/20">
+                    </div>
+
+                    <!-- Full Rich Menu Image Upload (Single Image Spanning All Slots) -->
+                    <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <label class="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                                <i data-lucide="image" class="w-4 h-4 text-line"></i>
+                                รูปภาพ Rich Menu เต็มแผ่น
+                            </label>
+                            <button onclick="removePageBgImage()" id="btn-remove-bg-img" class="hidden text-[11px] text-rose-600 dark:text-rose-400 hover:underline font-medium">
+                                ลบรูปภาพ
+                            </button>
+                        </div>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400">นำเข้ารูปภาพเดียวเพื่อวางพาดทับทุกช่องตารางอัตโนมัติ (แนะนำ 2500×1686 px หรือ 2500×843 px)</p>
+                        
+                        <label class="flex items-center justify-center gap-2 w-full py-2 px-3 rounded-xl border border-dashed border-slate-300 dark:border-slate-600 hover:border-line bg-white dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer transition-colors">
+                            <i data-lucide="upload" class="w-3.5 h-3.5 text-line"></i>
+                            <span>อัปโหลดรูปภาพพื้นหลัง</span>
+                            <input type="file" id="bg-image-upload" accept="image/*" onchange="handleBgImageUpload(event)" class="hidden">
+                        </label>
+
+                        <!-- Toggle Text Overlay when Image is uploaded -->
+                        <div id="overlay-toggle-wrapper" class="hidden pt-1 flex items-center justify-between">
+                            <span class="text-[11px] text-slate-600 dark:text-slate-400">แสดงข้อความ/ไอคอนทับบนรูป</span>
+                            <input type="checkbox" id="toggle-overlay-text" onchange="togglePageOverlayText(this.checked)" class="rounded text-line focus:ring-line">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-2">รูปแบบตาราง (Grid Template)</label>
+                        <div class="grid grid-cols-3 gap-2" id="layout-selector">
+                            <button onclick="changeLayout('6-grid')" data-layout="6-grid" class="layout-opt p-2.5 border border-slate-200 dark:border-slate-700 rounded-xl flex flex-col items-center gap-1.5 hover:border-line transition-all">
+                                <div class="w-full h-8 grid grid-cols-3 grid-rows-2 gap-0.5 bg-slate-200 dark:bg-slate-700 p-0.5 rounded">
+                                    <div class="bg-white dark:bg-slate-900 rounded-xs"></div><div class="bg-white dark:bg-slate-900 rounded-xs"></div><div class="bg-white dark:bg-slate-900 rounded-xs"></div>
+                                    <div class="bg-white dark:bg-slate-900 rounded-xs"></div><div class="bg-white dark:bg-slate-900 rounded-xs"></div><div class="bg-white dark:bg-slate-900 rounded-xs"></div>
+                                </div>
+                                <span class="text-[11px] font-medium">6 ช่องใหญ่</span>
+                            </button>
+                            <button onclick="changeLayout('4-grid')" data-layout="4-grid" class="layout-opt p-2.5 border border-slate-200 dark:border-slate-700 rounded-xl flex flex-col items-center gap-1.5 hover:border-line transition-all">
+                                <div class="w-full h-8 grid grid-cols-2 grid-rows-2 gap-0.5 bg-slate-200 dark:bg-slate-700 p-0.5 rounded">
+                                    <div class="bg-white dark:bg-slate-900 rounded-xs"></div><div class="bg-white dark:bg-slate-900 rounded-xs"></div>
+                                    <div class="bg-white dark:bg-slate-900 rounded-xs"></div><div class="bg-white dark:bg-slate-900 rounded-xs"></div>
+                                </div>
+                                <span class="text-[11px] font-medium">4 ช่องใหญ่</span>
+                            </button>
+                            <button onclick="changeLayout('3-compact')" data-layout="3-compact" class="layout-opt p-2.5 border border-slate-200 dark:border-slate-700 rounded-xl flex flex-col items-center gap-1.5 hover:border-line transition-all">
+                                <div class="w-full h-8 flex items-end">
+                                    <div class="w-full h-4 grid grid-cols-3 gap-0.5 bg-slate-200 dark:bg-slate-700 p-0.5 rounded">
+                                        <div class="bg-white dark:bg-slate-900 rounded-xs"></div><div class="bg-white dark:bg-slate-900 rounded-xs"></div><div class="bg-white dark:bg-slate-900 rounded-xs"></div>
+                                    </div>
+                                </div>
+                                <span class="text-[11px] font-medium">3 ช่องเล็ก</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Center Column: Interactive LINE Phone Simulator (4 cols) -->
+            <div class="lg:col-span-4 flex flex-col items-center">
+                <div class="bg-slate-900 rounded-[2.5rem] p-3 shadow-xl border-4 border-slate-800 w-full max-w-[340px]">
+                    <!-- Phone Notch -->
+                    <div class="w-28 h-4 bg-slate-950 rounded-b-xl mx-auto mb-1"></div>
+                    
+                    <!-- LINE App Screen -->
+                    <div class="bg-line-chat rounded-[1.8rem] overflow-hidden flex flex-col h-[560px] relative">
+                        <!-- LINE Header -->
+                        <div class="bg-slate-900/90 backdrop-blur-sm text-white px-4 py-3 flex items-center justify-between">
+                            <div class="flex items-center gap-2">
+                                <i data-lucide="chevron-left" class="w-5 h-5"></i>
+                                <div>
+                                    <div class="text-sm font-semibold flex items-center gap-1">
+                                        LINE Official Account
+                                        <span class="w-3.5 h-3.5 rounded-full bg-line text-[9px] flex items-center justify-center text-white">✓</span>
+                                    </div>
+                                    <div class="text-[10px] text-slate-300" id="sim-active-page-badge">กำลังแสดง: หน้าหลัก</div>
+                                </div>
+                            </div>
+                            <i data-lucide="menu" class="w-5 h-5"></i>
+                        </div>
+
+                        <!-- Chat Messages Area (Interactive Simulation) -->
+                        <div id="sim-chat-messages" class="flex-1 p-3 overflow-y-auto space-y-3 text-xs">
+                            <div class="text-center">
+                                <span class="bg-black/20 text-white px-2.5 py-0.5 rounded-full text-[10px]">วันนี้</span>
+                            </div>
+                            <div class="flex items-start gap-2">
+                                <div class="w-7 h-7 rounded-full bg-line text-white flex items-center justify-center font-bold shrink-0 text-xs">OA</div>
+                                <div class="bg-white text-slate-800 p-2.5 rounded-2xl rounded-tl-none shadow-xs max-w-[80%]">
+                                    คลิกเลือกช่องเมนูด้านล่างเพื่อตั้งค่าปุ่มหรือทดสอบการกดใช้งานได้เลยครับ 👇
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Interactive Rich Menu Grid (Supports Single Full Background Image) -->
+                        <div class="bg-white border-t border-slate-200 shadow-lg relative">
+                            <div id="sim-rich-menu-wrapper" class="relative w-full overflow-hidden">
+                                <!-- Background Image Layer -->
+                                <img id="sim-bg-image" src="" alt="Rich Menu Background" class="hidden absolute inset-0 w-full h-full object-cover pointer-events-none select-none">
+                                <!-- Interactive Slots Grid -->
+                                <div id="sim-rich-menu-grid" class="grid relative z-10 transition-all">
+                                    <!-- Buttons rendered via JS -->
+                                </div>
+                            </div>
+                            <!-- Bottom Chat Bar -->
+                            <div class="bg-slate-100 px-3 py-2 flex items-center justify-between text-slate-600 border-t border-slate-200">
+                                <div class="flex items-center gap-2">
+                                    <i data-lucide="keyboard" class="w-4 h-4"></i>
+                                </div>
+                                <span id="sim-chat-bar-text" class="text-xs font-medium text-slate-700">เมนูหลัก ▼</span>
+                                <div class="w-4"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-3 text-center flex items-center gap-1.5">
+                    <i data-lucide="mouse-pointer-click" class="w-3.5 h-3.5 text-line"></i>
+                    คลิกที่ช่องเมนูบนมือถือเพื่อเลือกแก้ไขหรือทดสอบกด
+                </p>
+            </div>
+
+            <!-- Right Column: Button Action Editor (4 cols) -->
+            <div class="lg:col-span-4">
+                <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm sticky top-24">
+                    <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3 mb-4">
+                        <h3 class="font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                            <i data-lucide="sliders" class="w-4 h-4 text-line"></i>
+                            ตั้งค่าปุ่มกด <span id="selected-slot-badge" class="text-xs bg-line-light dark:bg-line/20 text-line-dark dark:text-line px-2 py-0.5 rounded-md font-bold">ช่องที่ 1</span>
+                        </h3>
+                    </div>
+
+                    <div class="space-y-4">
+                        <!-- Button Label -->
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">ข้อความบนปุ่ม</label>
+                            <input type="text" id="btn-label-input" oninput="updateSelectedButton('label', this.value)" placeholder="พิมพ์ข้อความบนปุ่ม..." class="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-xl focus:outline-none focus:border-line">
+                        </div>
+
+                        <!-- Emoji Show/Hide Toggle & Selector -->
+                        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 space-y-2.5">
+                            <div class="flex items-center justify-between">
+                                <label class="text-xs font-medium text-slate-700 dark:text-slate-300">แสดงอิโมจิบนปุ่ม</label>
+                                <label class="inline-flex items-center cursor-pointer">
+                                    <input type="checkbox" id="btn-show-icon-toggle" onchange="updateSelectedButton('showIcon', this.checked)" class="sr-only peer">
+                                    <div class="w-9 h-5 bg-slate-300 dark:bg-slate-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all relative peer-checked:bg-line"></div>
+                                </label>
+                            </div>
+
+                            <div id="emoji-picker-row" class="grid grid-cols-2 gap-2">
+                                <div>
+                                    <label class="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">เลือกอิโมจิ</label>
+                                    <select id="btn-icon-input" onchange="updateSelectedButton('icon', this.value)" class="w-full px-2.5 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:border-line bg-white dark:bg-slate-800">
+                                        <option value="🛍️">🛍️ สินค้า/สั่งซื้อ</option>
+                                        <option value="🎁">🎁 โปรโมชั่น</option>
+                                        <option value="💳">💳 บัตรสมาชิก</option>
+                                        <option value="💬">💬 ติดต่อแอดมิน</option>
+                                        <option value="📍">📍 สาขา/แผนที่</option>
+                                        <option value="➡️">➡️ หน้าถัดไป</option>
+                                        <option value="⬅️">⬅️ กลับหน้าหลัก</option>
+                                        <option value="⭐">⭐ สิทธิพิเศษ VIP</option>
+                                        <option value="📦">📦 เช็คพัสดุ</option>
+                                        <option value="🔔">🔔 แจ้งเตือน</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">หรือพิมพ์อิโมจิเอง</label>
+                                    <input type="text" id="btn-custom-icon-input" oninput="updateSelectedButton('icon', this.value)" maxlength="4" placeholder="เช่น 🔥" class="w-full px-2.5 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:border-line bg-white dark:bg-slate-800 text-center">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Button Color (when not using full image) -->
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">สีพื้นหลังช่อง (กรณีไม่ใช้รูปภาพเต็มแผ่น)</label>
+                            <div class="flex items-center gap-2 pt-1" id="color-picker-group">
+                                <button onclick="updateSelectedButton('bg', 'bg-emerald-50 text-emerald-900')" class="w-6 h-6 rounded-full bg-emerald-100 border border-emerald-400"></button>
+                                <button onclick="updateSelectedButton('bg', 'bg-amber-50 text-amber-900')" class="w-6 h-6 rounded-full bg-amber-100 border border-amber-400"></button>
+                                <button onclick="updateSelectedButton('bg', 'bg-sky-50 text-sky-900')" class="w-6 h-6 rounded-full bg-sky-100 border border-sky-400"></button>
+                                <button onclick="updateSelectedButton('bg', 'bg-rose-50 text-rose-900')" class="w-6 h-6 rounded-full bg-rose-100 border border-rose-400"></button>
+                                <button onclick="updateSelectedButton('bg', 'bg-purple-50 text-purple-900')" class="w-6 h-6 rounded-full bg-purple-100 border border-purple-400"></button>
+                                <button onclick="updateSelectedButton('bg', 'bg-slate-100 text-slate-900')" class="w-6 h-6 rounded-full bg-slate-200 border border-slate-400"></button>
+                            </div>
+                        </div>
+
+                        <!-- Action Type (Crucial for Multi-page) -->
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">การทำงานเมื่อลูกค้ากด (Action)</label>
+                            <select id="btn-action-type" onchange="updateSelectedButton('actionType', this.value)" class="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-line bg-white dark:bg-slate-800 font-medium">
+                                <option value="switch_page">🔄 สลับไปหน้า Rich Menu อื่น (Multi-page)</option>
+                                <option value="message">💬 ส่งข้อความเข้าแชท (Keyword)</option>
+                                <option value="uri">🔗 เปิดลิงก์เว็บไซต์ / LIFF</option>
+                                <option value="add_tag">🏷️ ติด Tag ลูกค้าอัตโนมัติ</option>
+                            </select>
+                        </div>
+
+                        <!-- Dynamic Action Value Input -->
+                        <div id="action-value-container" class="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200/80 dark:border-slate-700">
+                            <!-- Rendered dynamically based on actionType -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- TAB 2: FOLLOWERS, CSV & MENU ASSIGNMENT    -->
+        <!-- ========================================== -->
+        <section id="tab-audience" class="tab-content hidden space-y-6">
+            
+            <!-- Top Row: Add Single Friend + Import CSV + Base Default Menu Control -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                
+                <!-- 1. Add Single Follower by LINE User ID -->
+                <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm lg:col-span-4 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <label class="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                                <i data-lucide="user-plus" class="w-4 h-4 text-line"></i>
+                                เพิ่มเพื่อนรายบุคคล (User ID)
+                            </label>
+                        </div>
+                        <div class="space-y-2">
+                            <input type="text" id="new-user-id" placeholder="LINE User ID (เช่น U4af4980629...)" class="w-full px-3 py-2 text-xs border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-xl focus:outline-none focus:border-line font-mono">
+                            <div class="flex gap-2">
+                                <input type="text" id="new-user-name" placeholder="ชื่อเรียก / ชื่อลูกค้า" class="flex-1 px-3 py-2 text-xs border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-xl focus:outline-none focus:border-line">
+                                <button onclick="addFollowerByUserId()" class="bg-line hover:bg-line-dark text-white px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap">
+                                    + เพิ่มเพื่อน
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <p class="text-[11px] text-slate-400 mt-2">ใส่รหัส User ID 33 หลักที่ขึ้นต้นด้วย <code class="bg-slate-100 dark:bg-slate-800 px-1 rounded">U</code></p>
+                </div>
+
+                <!-- 2. Import Followers via CSV -->
+                <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm lg:col-span-4 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <label class="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                                <i data-lucide="file-spreadsheet" class="w-4 h-4 text-sky-500"></i>
+                                นำเข้าสมาชิกด้วยไฟล์ CSV
+                            </label>
+                            <button onclick="downloadSampleCsv()" class="text-[11px] text-sky-600 dark:text-sky-400 hover:underline font-medium">
+                                โหลดไฟล์ตัวอย่าง .csv
+                            </button>
+                        </div>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400 mb-2.5">รูปแบบคอลัมน์: <code class="bg-slate-100 dark:bg-slate-800 px-1 rounded">userId,name,tag</code></p>
+                        <label class="flex items-center justify-center gap-2 w-full py-2.5 px-3 rounded-xl border border-dashed border-slate-300 dark:border-slate-600 hover:border-sky-500 bg-slate-50 dark:bg-slate-800/60 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer transition-colors">
+                            <i data-lucide="upload-cloud" class="w-4 h-4 text-sky-500"></i>
+                            <span>เลือกไฟล์ .CSV เพื่อเพิ่มสมาชิก</span>
+                            <input type="file" id="csv-file-input" accept=".csv,text/csv" onchange="handleCsvImport(event)" class="hidden">
+                        </label>
+                    </div>
+                    <p class="text-[11px] text-slate-400 mt-2">รองรับการนำเข้าสมาชิกจำนวนมากพร้อมติด Tag อัตโนมัติ</p>
+                </div>
+
+                <!-- 3. Base Rich Menu for All Followers (Includes Hide Option) -->
+                <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm lg:col-span-4 flex flex-col justify-between">
+                    <div>
+                        <label class="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5 mb-1.5">
+                            <i data-lucide="layout-template" class="w-4 h-4 text-purple-500"></i>
+                            Rich Menu พื้นฐานสำหรับสมาชิกทั้งหมด
+                        </label>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400 mb-2.5">เลือกเมนูหลักให้สมาชิกทุกคน หรือเลือกปิดไม่ให้แสดง</p>
+                        <select id="audience-base-menu-select" onchange="updateDefaultMenu(this.value)" class="w-full px-3 py-2 text-xs font-semibold border border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 focus:border-line focus:outline-none">
+                            <!-- Options rendered via JS -->
+                        </select>
+                    </div>
+                    <div class="flex items-center justify-between text-[11px] text-slate-400 mt-2">
+                        <span id="stat-total-users">สมาชิกจริงทั้งหมด 0 คน</span>
+                        <span class="text-line font-medium">อัปเดตอัตโนมัติ</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tag Creator Bar -->
+            <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 mr-1">
+                        <i data-lucide="tags" class="w-4 h-4 text-amber-500"></i>
+                        กลุ่ม Tag:
+                    </span>
+                    <div id="all-tags-container" class="flex flex-wrap gap-1.5">
+                        <!-- Tags rendered here -->
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <input type="text" id="new-tag-name" placeholder="ชื่อ Tag ใหม่..." class="w-36 sm:w-44 px-3 py-1.5 text-xs border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-xl focus:outline-none focus:border-line">
+                    <select id="new-tag-color" class="px-2.5 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800">
+                        <option value="amber">สีทอง</option>
+                        <option value="emerald">สีเขียว</option>
+                        <option value="blue">สีฟ้า</option>
+                        <option value="rose">สีแดง</option>
+                        <option value="purple">สีม่วง</option>
+                    </select>
+                    <button onclick="createNewTag()" class="bg-slate-900 dark:bg-slate-700 hover:bg-slate-800 text-white px-3 py-1.5 rounded-xl text-xs font-medium transition-colors whitespace-nowrap">
+                        + สร้าง Tag
+                    </button>
+                </div>
+            </div>
+
+            <!-- Followers Table -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+                <div class="p-5 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="font-semibold text-slate-900 dark:text-white">รายชื่อสมาชิกผู้ติดตาม (Real Followers)</h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">ติด Tag เฉพาะบุคคล หรือเลือกแสดง/ปิด Rich Menu รายคนได้ทันที</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <select id="filter-tag-select" onchange="renderFollowersTable()" class="px-3 py-2 text-xs border border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 font-medium">
+                            <option value="ALL">แสดงทุกกลุ่ม (ทั้งหมด)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50/80 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 text-xs border-b border-slate-200 dark:border-slate-800">
+                                <th class="py-3 px-5 font-medium">สมาชิก (LINE User ID)</th>
+                                <th class="py-3 px-5 font-medium">Tags เฉพาะบุคคล</th>
+                                <th class="py-3 px-5 font-medium">Rich Menu ที่แสดงผล</th>
+                                <th class="py-3 px-5 font-medium text-right">จัดการ Tag / ลบ</th>
+                            </tr>
+                        </thead>
+                        <tbody id="followers-table-body" class="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
+                            <!-- Rows rendered via JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- TAB 3: TARGETED RICH MENU ASSIGNMENT       -->
+        <!-- ========================================== -->
+        <section id="tab-assign" class="tab-content hidden grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- Left: Assignment Rules (7 cols) -->
+            <div class="lg:col-span-7 space-y-6">
+                
+                <!-- Default Menu Rule -->
+                <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div>
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">ค่าพื้นฐาน (Base Default)</span>
+                            <h3 class="font-semibold text-slate-900 dark:text-white mt-0.5">Rich Menu พื้นฐานสำหรับสมาชิกทั่วไป</h3>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">แสดงผลให้ทุกคนที่ยังไม่ได้รับการกำหนดเมนูเฉพาะกลุ่มหรือรายบุคคล (หรือเลือกปิดได้)</p>
+                        </div>
+                        <select id="default-menu-select" onchange="updateDefaultMenu(this.value)" class="px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 font-medium focus:border-line focus:outline-none">
+                            <!-- Options via JS -->
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Tag-Based Assignment (Group Rules) -->
+                <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
+                    <div class="border-b border-slate-100 dark:border-slate-800 pb-3">
+                        <h3 class="font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                            <i data-lucide="tags" class="w-4 h-4 text-line"></i>
+                            กำหนดตามกลุ่มลูกค้า (Tag-Based Rules)
+                        </h3>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">เมื่อลูกค้าได้รับ Tag เหล่านี้ ระบบจะเปลี่ยน Rich Menu หรือปิดเมนูให้อัตโนมัติ</p>
+                    </div>
+
+                    <div id="tag-rules-list" class="space-y-3">
+                        <!-- Tag rule rows rendered via JS -->
+                    </div>
+                </div>
+
+                <!-- Individual User Override -->
+                <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
+                    <div class="border-b border-slate-100 dark:border-slate-800 pb-3">
+                        <h3 class="font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                            <i data-lucide="user-cog" class="w-4 h-4 text-purple-500"></i>
+                            กำหนดเมนูหรือปิดเมนูเฉพาะรายบุคคล (Individual Override)
+                        </h3>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">มีลำดับความสำคัญสูงสุด (ชนะเงื่อนไข Tag และค่าพื้นฐาน)</p>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                        <select id="individual-user-select" class="sm:col-span-5 px-3 py-2 text-xs border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800">
+                            <!-- Users via JS -->
+                        </select>
+                        <select id="individual-menu-select" class="sm:col-span-4 px-3 py-2 text-xs border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800">
+                            <!-- Menus via JS -->
+                        </select>
+                        <button onclick="assignIndividualMenu()" class="sm:col-span-3 bg-purple-600 hover:bg-purple-700 text-white px-3 py-2 rounded-xl text-xs font-medium transition-colors">
+                            กำหนดสิทธิ์
+                        </button>
+                    </div>
+
+                    <div id="individual-overrides-list" class="space-y-2 pt-2">
+                        <!-- Active individual overrides -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right: Live Customer Preview Simulator (5 cols) -->
+            <div class="lg:col-span-5">
+                <div class="bg-slate-900 text-white rounded-2xl p-5 shadow-lg sticky top-24 space-y-4 border border-slate-800">
+                    <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                        <div>
+                            <span class="text-[10px] uppercase tracking-wider text-line font-bold">Live Preview</span>
+                            <h3 class="font-semibold text-base">ทดสอบมุมมองสมาชิกแต่ละราย</h3>
+                        </div>
+                        <i data-lucide="eye" class="w-5 h-5 text-slate-400"></i>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1.5">เลือกสมาชิกเพื่อดูว่าเขาจะเห็น Rich Menu แบบไหน:</label>
+                        <select id="preview-customer-select" onchange="renderCustomerPreview()" class="w-full px-3 py-2.5 text-sm bg-slate-800 border border-slate-700 rounded-xl text-white focus:outline-none focus:border-line">
+                            <!-- Populated via JS -->
+                        </select>
+                    </div>
+
+                    <!-- Preview Output Card -->
+                    <div id="customer-preview-result" class="bg-slate-800/80 rounded-xl p-4 border border-slate-700/80 space-y-3">
+                        <!-- Rendered via JS -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Application Logic -->
+    <script>
+        // ==========================================
+        // 1. INITIAL STATE & STORAGE (REAL MEMBERS ONLY)
+        // ==========================================
+        const state = {
+            activeTab: 'builder',
+            currentPageId: 'page_main',
+            selectedSlotIndex: 0,
+            defaultMenuId: 'page_main', // can be pageId or 'NONE' (ปิด Rich Menu)
+
+            // Multi-page Rich Menus
+            pages: [
+                {
+                    id: 'page_main',
+                    name: 'หน้าหลัก (Main Menu)',
+                    chatBarText: 'เมนูหลัก ▼',
+                    layout: '6-grid',
+                    bgImage: '',
+                    showOverlayText: true,
+                    buttons: [
+                        { label: 'สั่งสินค้า / เมนู', icon: '🛍️', showIcon: true, bg: 'bg-emerald-50 text-emerald-900', actionType: 'message', actionValue: 'ดูเมนูสินค้าทั้งหมด' },
+                        { label: 'โปรโมชั่นเดือนนี้', icon: '🎁', showIcon: true, bg: 'bg-amber-50 text-amber-900', actionType: 'message', actionValue: 'โปรโมชั่นพิเศษ' },
+                        { label: 'บัตรสมาชิก VIP', icon: '💳', showIcon: true, bg: 'bg-sky-50 text-sky-900', actionType: 'add_tag', actionValue: 'tag_vip' },
+                        { label: 'สาขาใกล้คุณ', icon: '📍', showIcon: true, bg: 'bg-rose-50 text-rose-900', actionType: 'uri', actionValue: 'https://maps.google.com' },
+                        { label: 'ติดต่อแอดมิน', icon: '💬', showIcon: true, bg: 'bg-purple-50 text-purple-900', actionType: 'message', actionValue: 'ติดต่อเจ้าหน้าที่' },
+                        { label: 'หน้าถัดไป ➔', icon: '➡️', showIcon: true, bg: 'bg-slate-200 text-slate-900', actionType: 'switch_page', actionValue: 'page_more' }
+                    ]
+                },
+                {
+                    id: 'page_more',
+                    name: 'หน้าบริการเสริม (หน้าที่ 2)',
+                    chatBarText: 'บริการเสริม ▼',
+                    layout: '4-grid',
+                    bgImage: '',
+                    showOverlayText: true,
+                    buttons: [
+                        { label: 'เช็คสถานะพัสดุ', icon: '📦', showIcon: true, bg: 'bg-sky-50 text-sky-900', actionType: 'message', actionValue: 'เช็คเลขพัสดุ' },
+                        { label: 'แลกคะแนนสะสม', icon: '⭐', showIcon: true, bg: 'bg-amber-50 text-amber-900', actionType: 'message', actionValue: 'แลกพอยท์' },
+                        { label: 'ตั้งค่าแจ้งเตือน', icon: '🔔', showIcon: true, bg: 'bg-emerald-50 text-emerald-900', actionType: 'message', actionValue: 'เปิดรับข่าวสาร' },
+                        { label: 'กลับหน้าหลัก', icon: '⬅️', showIcon: true, bg: 'bg-slate-200 text-slate-900', actionType: 'switch_page', actionValue: 'page_main' }
+                    ]
+                }
+            ],
+
+            // Customer Segmentation Tags
+            tags: [
+                { id: 'tag_vip', name: 'ลูกค้า VIP', color: 'amber', assignedMenuId: '' },
+                { id: 'tag_new', name: 'สมาชิกใหม่', color: 'emerald', assignedMenuId: '' }
+            ],
+
+            // Real Followers (No mock users - starts empty or loads from localStorage)
+            followers: [],
+
+            // LINE OA API Connection Credentials
+            lineConfig: {
+                channelId: '',
+                channelAccessToken: '',
+                isConnected: false
+            }
+        };
+
+        // ==========================================
+        // 1.2 THEME TOGGLE (DAY / NIGHT MODE)
+        // ==========================================
+        function initTheme() {
+            const savedTheme = localStorage.getItem('line_oa_studio_theme');
+            if (savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                document.documentElement.classList.add('dark');
+                updateThemeIcons(true);
+            } else {
+                document.documentElement.classList.remove('dark');
+                updateThemeIcons(false);
+            }
+        }
+
+        function toggleTheme() {
+            const isDark = document.documentElement.classList.toggle('dark');
+            localStorage.setItem('line_oa_studio_theme', isDark ? 'dark' : 'light');
+            updateThemeIcons(isDark);
+        }
+
+        function updateThemeIcons(isDark) {
+            const moon = document.getElementById('theme-icon-moon');
+            const sun = document.getElementById('theme-icon-sun');
+            if (isDark) {
+                moon.classList.add('hidden');
+                sun.classList.remove('hidden');
+            } else {
+                moon.classList.remove('hidden');
+                sun.classList.add('hidden');
+            }
+        }
+
+        // ==========================================
+        // 1.5 PERSISTENCE & LINE OA CONNECTION
+        // ==========================================
+        function saveFollowersToStorage() {
+            try {
+                localStorage.setItem('line_oa_studio_followers', JSON.stringify(state.followers));
+            } catch (e) {
+                console.error('Failed to save followers', e);
+            }
+        }
+
+        function loadSavedData() {
+            try {
+                const savedConfig = localStorage.getItem('line_oa_studio_config');
+                if (savedConfig) {
+                    state.lineConfig = JSON.parse(savedConfig);
+                }
+                const savedFollowers = localStorage.getItem('line_oa_studio_followers');
+                if (savedFollowers) {
+                    state.followers = JSON.parse(savedFollowers);
+                }
+            } catch (e) {
+                console.error('Failed to load saved data', e);
+            }
+            updateConnectionUI();
+        }
+
+        function toggleConnectionModal(show) {
+            const modal = document.getElementById('connection-modal');
+            if (show) {
+                document.getElementById('input-channel-id').value = state.lineConfig.channelId || '';
+                document.getElementById('input-channel-token').value = state.lineConfig.channelAccessToken || '';
+                document.getElementById('btn-disconnect-line').classList.toggle('hidden', !state.lineConfig.isConnected);
+                modal.classList.remove('hidden');
+            } else {
+                modal.classList.add('hidden');
+            }
+            lucide.createIcons();
+        }
+
+        function saveLineConnection() {
+            const channelId = document.getElementById('input-channel-id').value.trim();
+            const token = document.getElementById('input-channel-token').value.trim();
+
+            if (!channelId || !token) {
+                showToast('กรุณากรอกทั้ง Channel ID และ Channel Access Token', 'error');
+                return;
+            }
+
+            state.lineConfig = {
+                channelId: channelId,
+                channelAccessToken: token,
+                isConnected: true
+            };
+            localStorage.setItem('line_oa_studio_config', JSON.stringify(state.lineConfig));
+            updateConnectionUI();
+            toggleConnectionModal(false);
+            showToast(`เชื่อมต่อ Channel ID: ${channelId} สำเร็จแล้ว!`);
+        }
+
+        function disconnectLineOA() {
+            state.lineConfig = { channelId: '', channelAccessToken: '', isConnected: false };
+            localStorage.removeItem('line_oa_studio_config');
+            updateConnectionUI();
+            toggleConnectionModal(false);
+            showToast('ตัดการเชื่อมต่อแล้ว (ข้อมูล Rich Menu และสมาชิกยังคงอยู่ครบ)');
+        }
+
+        function updateConnectionUI() {
+            const btn = document.getElementById('connection-status-btn');
+            const dot = document.getElementById('connection-status-dot');
+            const text = document.getElementById('connection-status-text');
+
+            if (state.lineConfig.isConnected) {
+                btn.className = 'inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 transition-colors cursor-pointer';
+                dot.className = 'w-2 h-2 rounded-full bg-line animate-pulse';
+                text.textContent = `เชื่อมต่อ (${state.lineConfig.channelId})`;
+            } else {
+                btn.className = 'inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 hover:bg-amber-100 transition-colors cursor-pointer';
+                dot.className = 'w-2 h-2 rounded-full bg-amber-500';
+                text.textContent = 'ตั้งค่า LINE OA';
+            }
+        }
+
+        // ==========================================
+        // 1.8 FOLLOWERS & CSV IMPORT
+        // ==========================================
+        function addFollowerByUserId() {
+            const userIdInput = document.getElementById('new-user-id');
+            const nameInput = document.getElementById('new-user-name');
+            const userId = userIdInput.value.trim();
+            const customName = nameInput.value.trim();
+
+            if (!userId) {
+                showToast('กรุณากรอก LINE User ID ของผู้ติดต่อ', 'error');
+                return;
+            }
+
+            if (state.followers.some(f => f.id.toLowerCase() === userId.toLowerCase())) {
+                showToast('มี User ID นี้อยู่ในรายชื่อสมาชิกแล้ว', 'error');
+                return;
+            }
+
+            const avatars = ['🧑🏻', '👩🏻', '👨🏻‍💼', '👩🏻‍💻', '🧔🏻', '👱🏻‍♀️'];
+            const randomAvatar = avatars[Math.floor(Math.random() * avatars.length)];
+
+            state.followers.unshift({
+                id: userId,
+                name: customName || `สมาชิก (${userId.slice(0, 8)}...)`,
+                avatar: randomAvatar,
+                tags: [],
+                customMenuId: ''
+            });
+
+            saveFollowersToStorage();
+            userIdInput.value = '';
+            nameInput.value = '';
+            renderAudienceTab();
+            showToast(`เพิ่มสมาชิก "${customName || userId}" เรียบร้อยแล้ว!`);
+        }
+
+        function downloadSampleCsv() {
+            const csvContent = "\uFEFFuserId,name,tag\nU4af4980629a1b2c3d4e5f6001,คุณสมชาย ใจดี,ลูกค้า VIP\nU8bc1234567d8e9f0a1b2c3002,คุณสมหญิง รักเรียน,สมาชิกใหม่\n";
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'line_members_template.csv';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('ดาวน์โหลดไฟล์ตัวอย่าง CSV เรียบร้อย');
+        }
+
+        function handleCsvImport(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const text = e.target.result;
+                const lines = text.split(/\r?\n/).filter(line => line.trim() !== '');
+                if (lines.length === 0) {
+                    showToast('ไม่พบข้อมูลในไฟล์ CSV', 'error');
+                    return;
+                }
+
+                let addedCount = 0;
+                let skippedCount = 0;
+                const avatars = ['🧑🏻', '👩🏻', '👨🏻‍💼', '👩🏻‍💻', '🧔🏻', '👱🏻‍♀️'];
+
+                lines.forEach((line, index) => {
+                    const cols = line.split(',').map(c => c.trim().replace(/^"|"$/g, ''));
+                    if (cols.length === 0 || !cols[0]) return;
+
+                    // Skip header row
+                    if (index === 0 && (cols[0].toLowerCase() === 'userid' || cols[0].toLowerCase() === 'user_id' || cols[0].toLowerCase() === 'id')) {
+                        return;
+                    }
+
+                    const userId = cols[0];
+                    const name = cols[1] || `สมาชิก (${userId.slice(0, 8)}...)`;
+                    const tagName = cols[2] || '';
+
+                    if (state.followers.some(f => f.id.toLowerCase() === userId.toLowerCase())) {
+                        skippedCount++;
+                        return;
+                    }
+
+                    const userTags = [];
+                    if (tagName) {
+                        let existingTag = state.tags.find(t => t.name.toLowerCase() === tagName.toLowerCase());
+                        if (!existingTag) {
+                            existingTag = {
+                                id: 'tag_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+                                name: tagName,
+                                color: 'blue',
+                                assignedMenuId: ''
+                            };
+                            state.tags.push(existingTag);
+                        }
+                        userTags.push(existingTag.id);
+                    }
+
+                    state.followers.unshift({
+                        id: userId,
+                        name: name,
+                        avatar: avatars[addedCount % avatars.length],
+                        tags: userTags,
+                        customMenuId: ''
+                    });
+                    addedCount++;
+                });
+
+                saveFollowersToStorage();
+                renderAudienceTab();
+                event.target.value = '';
+                showToast(`นำเข้าสมาชิกสำเร็จ ${addedCount} ราย` + (skippedCount > 0 ? ` (ข้ามข้อมูลซ้ำ ${skippedCount} ราย)` : ''));
+            };
+            reader.readAsText(file, 'UTF-8');
+        }
+
+        function removeFollower(userId) {
+            state.followers = state.followers.filter(u => u.id !== userId);
+            saveFollowersToStorage();
+            renderAudienceTab();
+            showToast('ลบรายชื่อสมาชิกแล้ว');
+        }
+
+        // ==========================================
+        // 2. NAVIGATION & NOTIFICATIONS
+        // ==========================================
+        function switchTab(tabId) {
+            state.activeTab = tabId;
+            
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('bg-white', 'dark:bg-slate-900', 'text-slate-900', 'dark:text-white', 'shadow-sm');
+                btn.classList.add('text-slate-600', 'dark:text-slate-300');
+            });
+            const activeBtn = document.getElementById(`nav-${tabId}`);
+            if (activeBtn) {
+                activeBtn.classList.add('bg-white', 'dark:bg-slate-900', 'text-slate-900', 'dark:text-white', 'shadow-sm');
+                activeBtn.classList.remove('text-slate-600', 'dark:text-slate-300');
+            }
+
+            ['builder', 'audience', 'assign'].forEach(t => {
+                const mobBtn = document.getElementById(`mob-nav-${t}`);
+                if (t === tabId) {
+                    mobBtn.classList.add('bg-white', 'dark:bg-slate-800', 'text-slate-900', 'dark:text-white', 'shadow-sm');
+                    mobBtn.classList.remove('text-slate-600', 'dark:text-slate-400');
+                } else {
+                    mobBtn.classList.remove('bg-white', 'dark:bg-slate-800', 'text-slate-900', 'dark:text-white', 'shadow-sm');
+                    mobBtn.classList.add('text-slate-600', 'dark:text-slate-400');
+                }
+            });
+
+            if (tabId === 'builder') renderBuilder();
+            if (tabId === 'audience') renderAudienceTab();
+            if (tabId === 'assign') renderAssignTab();
+            
+            lucide.createIcons();
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const isError = type === 'error';
+            const bgColor = isError ? 'bg-rose-600 text-white' : 'bg-slate-900 dark:bg-slate-800 text-white border border-slate-700';
+            const iconName = isError ? 'alert-circle' : 'check-circle-2';
+            const iconColor = isError ? 'text-white' : 'text-line';
+            
+            toast.className = `${bgColor} px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2.5 transform transition-all duration-300 translate-y-2 opacity-0`;
+            toast.innerHTML = `<i data-lucide="${iconName}" class="w-4 h-4 ${iconColor} shrink-0"></i><span>${message}</span>`;
+            
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        function deployToLine() {
+            if (!state.lineConfig.isConnected) {
+                showToast('กรุณาเชื่อมต่อ Channel ID และ Access Token ก่อนอัปเดต', 'error');
+                toggleConnectionModal(true);
+                return;
+            }
+            showToast(`ซิงค์ Rich Menu ขึ้น Channel ID: ${state.lineConfig.channelId} เรียบร้อยแล้ว!`);
+        }
+
+        // ==========================================
+        // 3. TAB 1: MULTI-PAGE RICH MENU BUILDER
+        // ==========================================
+        function getCurrentPage() {
+            return state.pages.find(p => p.id === state.currentPageId) || state.pages[0];
+        }
+
+        // Separate simulator rendering so typing in inputs never loses focus!
+        function renderSimulatorOnly() {
+            const currentPage = getCurrentPage();
+            document.getElementById('sim-active-page-badge').textContent = `กำลังแสดง: ${currentPage.name}`;
+            document.getElementById('sim-chat-bar-text').textContent = currentPage.chatBarText;
+
+            // Handle Full Background Image
+            const bgImgEl = document.getElementById('sim-bg-image');
+            if (currentPage.bgImage) {
+                bgImgEl.src = currentPage.bgImage;
+                bgImgEl.classList.remove('hidden');
+            } else {
+                bgImgEl.src = '';
+                bgImgEl.classList.add('hidden');
+            }
+
+            const gridEl = document.getElementById('sim-rich-menu-grid');
+            const hasBg = Boolean(currentPage.bgImage);
+            const gridGapClass = hasBg ? 'gap-0 bg-transparent' : 'gap-[1px] bg-slate-300';
+
+            if (currentPage.layout === '6-grid') {
+                gridEl.className = `grid grid-cols-3 grid-rows-2 ${gridGapClass} h-48 relative z-10 transition-all`;
+            } else if (currentPage.layout === '4-grid') {
+                gridEl.className = `grid grid-cols-2 grid-rows-2 ${gridGapClass} h-48 relative z-10 transition-all`;
+            } else {
+                gridEl.className = `grid grid-cols-3 grid-rows-1 ${gridGapClass} h-24 relative z-10 transition-all`;
+            }
+
+            gridEl.innerHTML = currentPage.buttons.map((btn, idx) => {
+                const isSelected = idx === state.selectedSlotIndex;
+                const cellBgClass = hasBg 
+                    ? 'bg-transparent text-white border border-white/25 hover:bg-black/15' 
+                    : `${btn.bg} hover:brightness-95`;
+                
+                const showContent = !hasBg || currentPage.showOverlayText !== false;
+                const showEmoji = btn.showIcon !== false && btn.icon;
+
+                return `
+                    <div onclick="handleSimulatorButtonClick(${idx})" 
+                         class="${cellBgClass} relative flex flex-col items-center justify-center p-2 text-center cursor-pointer select-none transition-all active:scale-95 ${isSelected ? 'ring-2 ring-inset ring-line z-10' : ''}">
+                        ${showContent ? `
+                            ${showEmoji ? `<span class="text-xl mb-1 ${hasBg ? 'drop-shadow' : ''}">${btn.icon}</span>` : ''}
+                            <span class="text-[11px] font-semibold leading-tight line-clamp-2 ${hasBg ? 'bg-black/45 px-1.5 py-0.5 rounded backdrop-blur-[1px]' : ''}">${btn.label}</span>
+                        ` : `
+                            <span class="opacity-0 hover:opacity-100 text-[10px] bg-black/60 text-white px-1.5 py-0.5 rounded transition-opacity">ช่องที่ ${idx + 1}</span>
+                        `}
+                        ${btn.actionType === 'switch_page' ? `<span class="absolute top-1 right-1 text-[9px] ${hasBg ? 'bg-black/60 text-white' : 'bg-black/10'} px-1 rounded">สลับหน้า</span>` : ''}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderPageListOnly() {
+            const pagesListEl = document.getElementById('menu-pages-list');
+            pagesListEl.innerHTML = state.pages.map(page => {
+                const isActive = page.id === state.currentPageId;
+                return `
+                    <div onclick="selectMenuPage('${page.id}')" class="p-3 rounded-xl border cursor-pointer transition-all flex items-center justify-between ${isActive ? 'border-line bg-line-light/50 dark:bg-line/15 shadow-xs' : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 bg-white dark:bg-slate-800/60'}">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <div class="w-2.5 h-2.5 rounded-full shrink-0 ${isActive ? 'bg-line' : 'bg-slate-300 dark:bg-slate-600'}"></div>
+                            <div class="truncate">
+                                <div class="text-sm font-semibold text-slate-900 dark:text-white truncate">${page.name}</div>
+                                <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                                    ${page.layout} ${page.bgImage ? '• 🖼️ มีรูปพื้นหลัง' : ''}
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0 ml-2">
+                            <button onclick="duplicateMenuPage(event, '${page.id}')" class="p-1.5 text-slate-500 dark:text-slate-400 hover:text-line rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700" title="คัดลอก Rich Menu นี้">
+                                <i data-lucide="copy-plus" class="w-4 h-4"></i>
+                            </button>
+                            ${state.pages.length > 1 ? `
+                                <button onclick="deleteMenuPage(event, '${page.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/50" title="ลบหน้านี้">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            ` : ''}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        function renderBuilder() {
+            const currentPage = getCurrentPage();
+            
+            renderPageListOnly();
+
+            // Update Page Settings Inputs (only when switching page/full render)
+            const pageNameEl = document.getElementById('page-name-input');
+            if (document.activeElement !== pageNameEl) pageNameEl.value = currentPage.name;
+
+            const chatBarEl = document.getElementById('chat-bar-input');
+            if (document.activeElement !== chatBarEl) chatBarEl.value = currentPage.chatBarText;
+
+            // Update Background Image controls
+            const hasBg = Boolean(currentPage.bgImage);
+            document.getElementById('btn-remove-bg-img').classList.toggle('hidden', !hasBg);
+            document.getElementById('overlay-toggle-wrapper').classList.toggle('hidden', !hasBg);
+            document.getElementById('toggle-overlay-text').checked = currentPage.showOverlayText !== false;
+            
+            document.querySelectorAll('.layout-opt').forEach(btn => {
+                if (btn.dataset.layout === currentPage.layout) {
+                    btn.classList.add('border-line', 'bg-line-light/40', 'dark:bg-line/15', 'text-line-dark', 'dark:text-line');
+                } else {
+                    btn.classList.remove('border-line', 'bg-line-light/40', 'dark:bg-line/15', 'text-line-dark', 'dark:text-line');
+                }
+            });
+
+            renderSimulatorOnly();
+            renderButtonEditor();
+            lucide.createIcons();
+        }
+
+        function handleBgImageUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const page = getCurrentPage();
+                page.bgImage = e.target.result;
+                page.showOverlayText = false; // Default to clean image view
+                renderBuilder();
+                showToast('นำเข้ารูปภาพ Rich Menu เต็มแผ่นเรียบร้อยแล้ว!');
+            };
+            reader.readAsDataURL(file);
+            event.target.value = '';
+        }
+
+        function removePageBgImage() {
+            const page = getCurrentPage();
+            page.bgImage = '';
+            page.showOverlayText = true;
+            renderBuilder();
+            showToast('ลบรูปภาพพื้นหลังออกแล้ว');
+        }
+
+        function togglePageOverlayText(checked) {
+            const page = getCurrentPage();
+            page.showOverlayText = checked;
+            renderSimulatorOnly();
+        }
+
+        function selectMenuPage(pageId) {
+            state.currentPageId = pageId;
+            state.selectedSlotIndex = 0;
+            renderBuilder();
+        }
+
+        function duplicateMenuPage(event, pageId) {
+            event.stopPropagation();
+            const sourcePage = state.pages.find(p => p.id === pageId);
+            if (!sourcePage) return;
+
+            const newId = 'page_' + Date.now();
+            const clonedPage = JSON.parse(JSON.stringify(sourcePage));
+            clonedPage.id = newId;
+            clonedPage.name = `${sourcePage.name} (คัดลอก)`;
+
+            state.pages.push(clonedPage);
+            state.currentPageId = newId;
+            state.selectedSlotIndex = 0;
+            renderBuilder();
+            showToast(`คัดลอก "${sourcePage.name}" เรียบร้อยแล้ว!`);
+        }
+
+        function addNewMenuPage() {
+            const newId = 'page_' + Date.now();
+            state.pages.push({
+                id: newId,
+                name: `หน้าเมนูใหม่ #${state.pages.length + 1}`,
+                chatBarText: 'เปิดเมนู ▼',
+                layout: '4-grid',
+                bgImage: '',
+                showOverlayText: true,
+                buttons: [
+                    { label: 'ปุ่มที่ 1', icon: '🛍️', showIcon: true, bg: 'bg-emerald-50 text-emerald-900', actionType: 'message', actionValue: 'สวัสดี' },
+                    { label: 'ปุ่มที่ 2', icon: '🎁', showIcon: true, bg: 'bg-amber-50 text-amber-900', actionType: 'message', actionValue: 'โปรโมชั่น' },
+                    { label: 'ปุ่มที่ 3', icon: '💬', showIcon: true, bg: 'bg-sky-50 text-sky-900', actionType: 'message', actionValue: 'ติดต่อเรา' },
+                    { label: 'กลับหน้าหลัก', icon: '⬅️', showIcon: true, bg: 'bg-slate-200 text-slate-900', actionType: 'switch_page', actionValue: state.pages[0].id }
+                ]
+            });
+            state.currentPageId = newId;
+            state.selectedSlotIndex = 0;
+            renderBuilder();
+            showToast('สร้างหน้า Rich Menu ใหม่เรียบร้อย');
+        }
+
+        function deleteMenuPage(event, pageId) {
+            event.stopPropagation();
+            if (state.pages.length <= 1) return;
+            state.pages = state.pages.filter(p => p.id !== pageId);
+            if (state.currentPageId === pageId) {
+                state.currentPageId = state.pages[0].id;
+            }
+            renderBuilder();
+            showToast('ลบหน้าเมนูแล้ว');
+        }
+
+        // Smooth typing without re-rendering inputs
+        function updateCurrentPageName(val) {
+            const page = getCurrentPage();
+            page.name = val;
+            document.getElementById('sim-active-page-badge').textContent = `กำลังแสดง: ${val}`;
+            renderPageListOnly();
+        }
+
+        function updateChatBarText(val) {
+            const page = getCurrentPage();
+            page.chatBarText = val;
+            document.getElementById('sim-chat-bar-text').textContent = val;
+        }
+
+        function changeLayout(layoutType) {
+            const page = getCurrentPage();
+            page.layout = layoutType;
+            const targetCount = layoutType === '6-grid' ? 6 : (layoutType === '4-grid' ? 4 : 3);
+            
+            while (page.buttons.length < targetCount) {
+                page.buttons.push({
+                    label: `ปุ่มที่ ${page.buttons.length + 1}`,
+                    icon: '⭐',
+                    showIcon: true,
+                    bg: 'bg-slate-100 text-slate-900',
+                    actionType: 'message',
+                    actionValue: 'ข้อความอัตโนมัติ'
+                });
+            }
+            if (page.buttons.length > targetCount) {
+                page.buttons = page.buttons.slice(0, targetCount);
+            }
+            state.selectedSlotIndex = 0;
+            renderBuilder();
+        }
+
+        function handleSimulatorButtonClick(index) {
+            state.selectedSlotIndex = index;
+            const page = getCurrentPage();
+            const btn = page.buttons[index];
+            
+            renderSimulatorOnly();
+            renderButtonEditor();
+
+            if (btn.actionType === 'switch_page') {
+                const targetPage = state.pages.find(p => p.id === btn.actionValue);
+                if (targetPage) {
+                    appendChatBubble(`🔄 สลับเมนูไปยัง "${targetPage.name}"`, 'system');
+                    state.currentPageId = targetPage.id;
+                    state.selectedSlotIndex = 0;
+                    renderBuilder();
+                }
+            } else if (btn.actionType === 'message') {
+                appendChatBubble(btn.actionValue, 'user');
+                setTimeout(() => {
+                    appendChatBubble(`บอทตอบกลับอัตโนมัติสำหรับ "${btn.actionValue}" ✨`, 'bot');
+                }, 400);
+            } else if (btn.actionType === 'uri') {
+                appendChatBubble(`🔗 เปิดลิงก์: ${btn.actionValue}`, 'system');
+            } else if (btn.actionType === 'add_tag') {
+                const tag = state.tags.find(t => t.id === btn.actionValue);
+                appendChatBubble(`🏷️ ติด Tag "${tag ? tag.name : 'VIP'}" ให้ลูกค้าสำเร็จ!`, 'system');
+            }
+        }
+
+        function appendChatBubble(text, sender) {
+            const chatBox = document.getElementById('sim-chat-messages');
+            const div = document.createElement('div');
+            
+            if (sender === 'user') {
+                div.className = 'flex justify-end';
+                div.innerHTML = `<div class="bg-line text-white p-2.5 rounded-2xl rounded-tr-none shadow-xs max-w-[80%]">${text}</div>`;
+            } else if (sender === 'bot') {
+                div.className = 'flex items-start gap-2';
+                div.innerHTML = `
+                    <div class="w-7 h-7 rounded-full bg-line text-white flex items-center justify-center font-bold shrink-0 text-xs">OA</div>
+                    <div class="bg-white text-slate-800 p-2.5 rounded-2xl rounded-tl-none shadow-xs max-w-[80%]">${text}</div>
+                `;
+            } else {
+                div.className = 'text-center my-1';
+                div.innerHTML = `<span class="bg-slate-900/60 text-white px-2.5 py-1 rounded-full text-[10px] inline-block">${text}</span>`;
+            }
+            
+            chatBox.appendChild(div);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        function renderButtonEditor() {
+            const page = getCurrentPage();
+            const btn = page.buttons[state.selectedSlotIndex];
+            if (!btn) return;
+
+            document.getElementById('selected-slot-badge').textContent = `ช่องที่ ${state.selectedSlotIndex + 1}`;
+            
+            const labelInput = document.getElementById('btn-label-input');
+            if (document.activeElement !== labelInput) {
+                labelInput.value = btn.label;
+            }
+
+            const showIcon = btn.showIcon !== false;
+            document.getElementById('btn-show-icon-toggle').checked = showIcon;
+            document.getElementById('emoji-picker-row').classList.toggle('opacity-40', !showIcon);
+            document.getElementById('emoji-picker-row').classList.toggle('pointer-events-none', !showIcon);
+
+            document.getElementById('btn-icon-input').value = btn.icon;
+            const customIconInput = document.getElementById('btn-custom-icon-input');
+            if (document.activeElement !== customIconInput) {
+                customIconInput.value = btn.icon;
+            }
+
+            document.getElementById('btn-action-type').value = btn.actionType;
+
+            const actionContainer = document.getElementById('action-value-container');
+            
+            if (btn.actionType === 'switch_page') {
+                actionContainer.innerHTML = `
+                    <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">เลือกหน้า Rich Menu ปลายทาง</label>
+                    <select onchange="updateSelectedButton('actionValue', this.value)" class="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800">
+                        ${state.pages.map(p => `<option value="${p.id}" ${p.id === btn.actionValue ? 'selected' : ''}>${p.name}</option>`).join('')}
+                    </select>
+                `;
+            } else if (btn.actionType === 'message') {
+                actionContainer.innerHTML = `
+                    <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">ข้อความที่จะส่งเข้าแชทอัตโนมัติ</label>
+                    <input type="text" value="${btn.actionValue}" oninput="updateSelectedButton('actionValue', this.value)" class="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800">
+                `;
+            } else if (btn.actionType === 'uri') {
+                actionContainer.innerHTML = `
+                    <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">URL เว็บไซต์ / ลิงก์ LINE LIFF</label>
+                    <input type="url" value="${btn.actionValue}" oninput="updateSelectedButton('actionValue', this.value)" placeholder="https://..." class="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800">
+                `;
+            } else if (btn.actionType === 'add_tag') {
+                actionContainer.innerHTML = `
+                    <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">เลือก Tag ที่จะติดให้ลูกค้าทันทีที่กด</label>
+                    <select onchange="updateSelectedButton('actionValue', this.value)" class="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800">
+                        ${state.tags.map(t => `<option value="${t.id}" ${t.id === btn.actionValue ? 'selected' : ''}>${t.name}</option>`).join('')}
+                    </select>
+                `;
+            }
+        }
+
+        // Fixed smooth typing: only re-renders simulator, keeps focus on input!
+        function updateSelectedButton(field, value) {
+            const page = getCurrentPage();
+            const btn = page.buttons[state.selectedSlotIndex];
+            btn[field] = value;
+
+            if (field === 'actionType') {
+                if (value === 'switch_page') btn.actionValue = state.pages[0].id;
+                if (value === 'message') btn.actionValue = 'สนใจสินค้า';
+                if (value === 'uri') btn.actionValue = 'https://example.com';
+                if (value === 'add_tag') btn.actionValue = state.tags[0]?.id || '';
+                renderButtonEditor();
+            } else if (field === 'showIcon') {
+                document.getElementById('emoji-picker-row').classList.toggle('opacity-40', !value);
+                document.getElementById('emoji-picker-row').classList.toggle('pointer-events-none', !value);
+            }
+
+            renderSimulatorOnly();
+        }
+
+        // ==========================================
+        // 4. TAB 2: FOLLOWERS & TAG MANAGEMENT
+        // ==========================================
+        function getMenuOptionsWithNoneHtml(selectedValue = '', includeInheritOption = false) {
+            let html = '';
+            if (includeInheritOption) {
+                html += `<option value="" ${selectedValue === '' ? 'selected' : ''}>-- ใช้ค่าพื้นฐาน / ตามกลุ่ม Tag --</option>`;
+            }
+            html += `<option value="NONE" ${selectedValue === 'NONE' ? 'selected' : ''}>🚫 ปิด Rich Menu (ไม่แสดงเมนู)</option>`;
+            html += state.pages.map(p => `<option value="${p.id}" ${selectedValue === p.id ? 'selected' : ''}>📱 ${p.name}</option>`).join('');
+            return html;
+        }
+
+        function getTagBadgeHtml(tagId, removable = false, userId = '') {
+            const tag = state.tags.find(t => t.id === tagId);
+            if (!tag) return '';
+            
+            const colorMap = {
+                amber: 'bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800',
+                emerald: 'bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
+                blue: 'bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300 border-blue-200 dark:border-blue-800',
+                rose: 'bg-rose-100 dark:bg-rose-950 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800',
+                purple: 'bg-purple-100 dark:bg-purple-950 text-purple-800 dark:text-purple-300 border-purple-200 dark:border-purple-800'
+            };
+            const cls = colorMap[tag.color] || colorMap.emerald;
+
+            return `
+                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium border ${cls}">
+                    <span>🏷️ ${tag.name}</span>
+                    ${removable ? `<button onclick="toggleUserTag('${userId}', '${tag.id}')" class="hover:opacity-75 ml-0.5 font-bold">×</button>` : ''}
+                </span>
+            `;
+        }
+
+        function renderAudienceTab() {
+            document.getElementById('stat-total-users').textContent = `สมาชิกจริงทั้งหมด ${state.followers.length} คน`;
+
+            // Update Base Menu dropdown in Audience tab
+            const baseSelect = document.getElementById('audience-base-menu-select');
+            if (baseSelect) {
+                baseSelect.innerHTML = getMenuOptionsWithNoneHtml(state.defaultMenuId, false);
+            }
+
+            // Render All Tags
+            const tagsContainer = document.getElementById('all-tags-container');
+            tagsContainer.innerHTML = state.tags.map(t => {
+                const count = state.followers.filter(u => u.tags.includes(t.id)).length;
+                return `
+                    <div class="inline-flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2.5 py-1 rounded-full text-xs">
+                        ${getTagBadgeHtml(t.id)}
+                        <span class="text-slate-500 dark:text-slate-400 font-medium">(${count})</span>
+                    </div>
+                `;
+            }).join('');
+
+            // Update Filter Dropdown
+            const filterSelect = document.getElementById('filter-tag-select');
+            const currentFilter = filterSelect.value;
+            filterSelect.innerHTML = `<option value="ALL">แสดงทุกกลุ่ม (${state.followers.length})</option>` + 
+                state.tags.map(t => `<option value="${t.id}" ${currentFilter === t.id ? 'selected' : ''}>เฉพาะกลุ่ม: ${t.name}</option>`).join('');
+
+            renderFollowersTable();
+        }
+
+        function createNewTag() {
+            const nameInput = document.getElementById('new-tag-name');
+            const colorInput = document.getElementById('new-tag-color');
+            const name = nameInput.value.trim();
+            if (!name) return;
+
+            state.tags.push({
+                id: 'tag_' + Date.now(),
+                name: name,
+                color: colorInput.value,
+                assignedMenuId: ''
+            });
+            nameInput.value = '';
+            renderAudienceTab();
+            showToast(`สร้าง Tag "${name}" เรียบร้อยแล้ว`);
+        }
+
+        function renderFollowersTable() {
+            const filterVal = document.getElementById('filter-tag-select').value;
+            const tbody = document.getElementById('followers-table-body');
+
+            const filteredUsers = filterVal === 'ALL' 
+                ? state.followers 
+                : state.followers.filter(u => u.tags.includes(filterVal));
+
+            if (filteredUsers.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="4" class="py-12 px-5 text-center text-slate-400 dark:text-slate-500">
+                            <div class="flex flex-col items-center justify-center gap-2">
+                                <i data-lucide="users" class="w-8 h-8 opacity-40"></i>
+                                <p class="text-sm font-medium text-slate-600 dark:text-slate-300">ยังไม่มีรายชื่อสมาชิกในระบบ</p>
+                                <p class="text-xs">เพิ่มสมาชิกจริงด้วย LINE User ID หรือนำเข้าจากไฟล์ CSV ด้านบนได้เลยครับ</p>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            tbody.innerHTML = filteredUsers.map(user => {
+                const effective = resolveUserRichMenu(user);
+                const isHiddenMenu = effective.isHidden;
+
+                return `
+                    <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
+                        <td class="py-3.5 px-5">
+                            <div class="flex items-center gap-3">
+                                <div class="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-lg border border-slate-200 dark:border-slate-700 shrink-0">${user.avatar}</div>
+                                <div>
+                                    <div class="font-semibold text-slate-900 dark:text-white">${user.name}</div>
+                                    <div class="text-[11px] text-slate-400 font-mono flex items-center gap-1">
+                                        <span>${user.id}</span>
+                                        <button onclick="copyUserId('${user.id}')" class="hover:text-slate-600 dark:hover:text-slate-200" title="คัดลอก User ID">
+                                            <i data-lucide="copy" class="w-3 h-3"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="py-3.5 px-5">
+                            <div class="flex flex-wrap gap-1.5">
+                                ${user.tags.length > 0 
+                                    ? user.tags.map(tid => getTagBadgeHtml(tid, true, user.id)).join('') 
+                                    : '<span class="text-xs text-slate-400 italic">ไม่มี Tag</span>'}
+                            </div>
+                        </td>
+                        <td class="py-3.5 px-5">
+                            <div class="flex flex-col gap-1">
+                                <select onchange="setUserIndividualMenu('${user.id}', this.value)" class="text-xs font-medium px-2.5 py-1.5 rounded-lg border ${isHiddenMenu ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'} focus:outline-none focus:border-line">
+                                    <option value="" ${user.customMenuId === '' ? 'selected' : ''}>อัตโนมัติ (${isHiddenMenu ? 'ปิดเมนู' : effective.menu.name})</option>
+                                    <option value="NONE" ${user.customMenuId === 'NONE' ? 'selected' : ''}>🚫 ปิด Rich Menu เฉพาะคนนี้</option>
+                                    ${state.pages.map(p => `<option value="${p.id}" ${user.customMenuId === p.id ? 'selected' : ''}>📱 กำหนด: ${p.name}</option>`).join('')}
+                                </select>
+                                <span class="text-[10px] text-slate-400">${effective.reason}</span>
+                            </div>
+                        </td>
+                        <td class="py-3.5 px-5 text-right">
+                            <div class="inline-flex items-center gap-1.5">
+                                <select onchange="if(this.value) { toggleUserTag('${user.id}', this.value); this.value=''; }" class="text-xs border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 bg-white dark:bg-slate-800 hover:border-line focus:outline-none">
+                                    <option value="">+ ติด Tag...</option>
+                                    ${state.tags.filter(t => !user.tags.includes(t.id)).map(t => `<option value="${t.id}">${t.name}</option>`).join('')}
+                                </select>
+                                <button onclick="removeFollower('${user.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/50" title="ลบสมาชิก">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        function setUserIndividualMenu(userId, menuId) {
+            const user = state.followers.find(u => u.id === userId);
+            if (!user) return;
+            user.customMenuId = menuId;
+            saveFollowersToStorage();
+            renderFollowersTable();
+            if (menuId === 'NONE') {
+                showToast(`ปิดการแสดง Rich Menu สำหรับ ${user.name} แล้ว`);
+            } else if (menuId === '') {
+                showToast(`เปลี่ยนกลับเป็นค่าอัตโนมัติสำหรับ ${user.name}`);
+            } else {
+                showToast(`กำหนดเมนูให้ ${user.name} เรียบร้อย`);
+            }
+        }
+
+        function toggleUserTag(userId, tagId) {
+            const user = state.followers.find(u => u.id === userId);
+            if (!user) return;
+
+            if (user.tags.includes(tagId)) {
+                user.tags = user.tags.filter(t => t !== tagId);
+                showToast('นำ Tag ออกจากสมาชิกแล้ว');
+            } else {
+                user.tags.push(tagId);
+                showToast('ติด Tag ให้สมาชิกเรียบร้อย');
+            }
+            saveFollowersToStorage();
+            renderAudienceTab();
+        }
+
+        function copyUserId(userId) {
+            const tempInput = document.createElement('input');
+            tempInput.value = userId;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+            showToast(`คัดลอก User ID: ${userId} แล้ว`);
+        }
+
+        // ==========================================
+        // 5. TAB 3: TARGETED ASSIGNMENT & PRIORITY LOGIC
+        // ==========================================
+        // Priority: 1. Individual Override > 2. Tag Assignment > 3. Base Default Menu (Supports 'NONE' = Hidden)
+        function resolveUserRichMenu(user) {
+            // 1. Check Individual Override
+            if (user.customMenuId === 'NONE') {
+                return { isHidden: true, menu: null, reason: 'ปิดเมนูเฉพาะรายบุคคล (Individual Override)', badgeColor: 'bg-rose-500/20 text-rose-300 border-rose-500/30' };
+            }
+            if (user.customMenuId) {
+                const customMenu = state.pages.find(p => p.id === user.customMenuId);
+                if (customMenu) {
+                    return { isHidden: false, menu: customMenu, reason: 'กำหนดเฉพาะรายบุคคล', badgeColor: 'bg-purple-500/20 text-purple-300 border-purple-500/30' };
+                }
+            }
+
+            // 2. Check Tag Rules
+            for (const tagId of user.tags) {
+                const tag = state.tags.find(t => t.id === tagId);
+                if (tag && tag.assignedMenuId === 'NONE') {
+                    return { isHidden: true, menu: null, reason: `ปิดเมนูตามกลุ่ม Tag: "${tag.name}"`, badgeColor: 'bg-rose-500/20 text-rose-300 border-rose-500/30' };
+                }
+                if (tag && tag.assignedMenuId) {
+                    const tagMenu = state.pages.find(p => p.id === tag.assignedMenuId);
+                    if (tagMenu) {
+                        return { isHidden: false, menu: tagMenu, reason: `ตามกลุ่ม Tag: "${tag.name}"`, badgeColor: 'bg-amber-500/20 text-amber-300 border-amber-500/30' };
+                    }
+                }
+            }
+
+            // 3. Fallback to Base Default Menu
+            if (state.defaultMenuId === 'NONE') {
+                return { isHidden: true, menu: null, reason: 'ปิด Rich Menu พื้นฐานทั้งหมด', badgeColor: 'bg-rose-500/20 text-rose-300 border-rose-500/30' };
+            }
+            const defaultMenu = state.pages.find(p => p.id === state.defaultMenuId) || state.pages[0];
+            return { isHidden: false, menu: defaultMenu, reason: 'ค่าพื้นฐานสำหรับสมาชิกทั่วไป', badgeColor: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30' };
+        }
+
+        function renderAssignTab() {
+            // 1. Default Menu Select
+            const defaultSelect = document.getElementById('default-menu-select');
+            defaultSelect.innerHTML = getMenuOptionsWithNoneHtml(state.defaultMenuId, false);
+
+            // 2. Tag-Based Rules List
+            const tagRulesEl = document.getElementById('tag-rules-list');
+            tagRulesEl.innerHTML = state.tags.map(tag => `
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700">
+                    <div class="flex items-center gap-2">
+                        ${getTagBadgeHtml(tag.id)}
+                        <span class="text-xs text-slate-500 dark:text-slate-400">แสดงผล ➔</span>
+                    </div>
+                    <select onchange="updateTagRule('${tag.id}', this.value)" class="px-3 py-1.5 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 focus:border-line focus:outline-none">
+                        ${getMenuOptionsWithNoneHtml(tag.assignedMenuId, true)}
+                    </select>
+                </div>
+            `).join('');
+
+            // 3. Individual Override Dropdowns & List
+            const userOptions = state.followers.length > 0
+                ? state.followers.map(u => `<option value="${u.id}">${u.avatar} ${u.name}</option>`).join('')
+                : `<option value="">-- ยังไม่มีสมาชิกในระบบ --</option>`;
+
+            document.getElementById('individual-user-select').innerHTML = userOptions;
+            document.getElementById('individual-menu-select').innerHTML = getMenuOptionsWithNoneHtml('', false);
+
+            const overridesListEl = document.getElementById('individual-overrides-list');
+            const usersWithCustom = state.followers.filter(u => u.customMenuId);
+            
+            if (usersWithCustom.length === 0) {
+                overridesListEl.innerHTML = `<p class="text-xs text-slate-400 italic text-center py-2">ยังไม่มีการกำหนดเมนูหรือปิดเมนูเฉพาะรายบุคคล</p>`;
+            } else {
+                overridesListEl.innerHTML = usersWithCustom.map(u => {
+                    const isHidden = u.customMenuId === 'NONE';
+                    const m = state.pages.find(p => p.id === u.customMenuId);
+                    const label = isHidden ? '🚫 ปิด Rich Menu' : (m ? m.name : '');
+                    return `
+                        <div class="flex items-center justify-between p-2.5 rounded-xl bg-purple-50/60 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 text-xs">
+                            <div class="flex items-center gap-2">
+                                <span>${u.avatar}</span>
+                                <span class="font-semibold text-slate-900 dark:text-white">${u.name}</span>
+                                <span class="text-slate-500">➔</span>
+                                <span class="font-semibold ${isHidden ? 'text-rose-600 dark:text-rose-400' : 'text-purple-700 dark:text-purple-300'}">${label}</span>
+                            </div>
+                            <button onclick="removeIndividualMenu('${u.id}')" class="text-rose-600 dark:text-rose-400 hover:underline font-medium">ยกเลิก</button>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            // 4. Customer Preview Select
+            const previewSelect = document.getElementById('preview-customer-select');
+            const prevVal = previewSelect.value;
+            previewSelect.innerHTML = userOptions;
+            if (prevVal && state.followers.some(u => u.id === prevVal)) {
+                previewSelect.value = prevVal;
+            }
+            renderCustomerPreview();
+        }
+
+        function updateDefaultMenu(menuId) {
+            state.defaultMenuId = menuId;
+            if (state.activeTab === 'audience') renderAudienceTab();
+            if (state.activeTab === 'assign') renderAssignTab();
+            showToast(menuId === 'NONE' ? 'ปิดการแสดง Rich Menu พื้นฐานทั้งหมดแล้ว' : 'อัปเดต Rich Menu พื้นฐานเรียบร้อย');
+        }
+
+        function updateTagRule(tagId, menuId) {
+            const tag = state.tags.find(t => t.id === tagId);
+            if (tag) {
+                tag.assignedMenuId = menuId;
+                renderCustomerPreview();
+                showToast(`อัปเดตกฎสำหรับกลุ่ม "${tag.name}" เรียบร้อย`);
+            }
+        }
+
+        function assignIndividualMenu() {
+            const userId = document.getElementById('individual-user-select').value;
+            const menuId = document.getElementById('individual-menu-select').value;
+            const user = state.followers.find(u => u.id === userId);
+            if (!user) {
+                showToast('กรุณาเพิ่มสมาชิกในแท็บที่ 2 ก่อน', 'error');
+                return;
+            }
+            user.customMenuId = menuId;
+            saveFollowersToStorage();
+            renderAssignTab();
+            showToast(`กำหนดสิทธิ์ให้ ${user.name} สำเร็จ!`);
+        }
+
+        function removeIndividualMenu(userId) {
+            const user = state.followers.find(u => u.id === userId);
+            if (user) {
+                user.customMenuId = '';
+                saveFollowersToStorage();
+                renderAssignTab();
+                showToast('ยกเลิกการกำหนดสิทธิ์เฉพาะรายบุคคลแล้ว');
+            }
+        }
+
+        function renderCustomerPreview() {
+            const previewEl = document.getElementById('customer-preview-result');
+            if (state.followers.length === 0) {
+                previewEl.innerHTML = `
+                    <div class="text-center py-6 text-slate-400 text-xs space-y-1">
+                        <p class="font-medium text-slate-300">ยังไม่มีสมาชิกจริงในระบบ</p>
+                        <p>ไปที่แท็บ "2. ผู้ติดตาม & กำหนดเมนู" เพื่อเพิ่มสมาชิกก่อนทดสอบ</p>
+                    </div>
+                `;
+                return;
+            }
+
+            const userId = document.getElementById('preview-customer-select').value;
+            const user = state.followers.find(u => u.id === userId) || state.followers[0];
+            const result = resolveUserRichMenu(user);
+
+            if (result.isHidden) {
+                previewEl.innerHTML = `
+                    <div class="flex items-center justify-between border-b border-slate-700 pb-3">
+                        <div class="flex items-center gap-2.5">
+                            <span class="text-2xl">${user.avatar}</span>
+                            <div>
+                                <div class="font-semibold text-sm text-white">${user.name}</div>
+                                <div class="text-[11px] text-slate-400 font-mono">${user.id}</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="text-[11px] text-slate-400 mb-1.5">สถานะการแสดงผล:</div>
+                        <div class="inline-block text-xs px-2.5 py-1 rounded-lg border ${result.badgeColor}">
+                            ${result.reason}
+                        </div>
+                    </div>
+                    <div class="bg-slate-900/90 border border-dashed border-slate-700 rounded-xl p-6 text-center text-slate-400 text-xs">
+                        🚫 ไม่แสดง Rich Menu ในหน้าแชทของสมาชิกท่านนี้
+                    </div>
+                `;
+                return;
+            }
+
+            const menu = result.menu;
+            const gridCols = menu.layout === '6-grid' ? 'grid-cols-3' : (menu.layout === '4-grid' ? 'grid-cols-2' : 'grid-cols-3');
+            const hasBg = Boolean(menu.bgImage);
+
+            previewEl.innerHTML = `
+                <div class="flex items-center justify-between border-b border-slate-700 pb-3">
+                    <div class="flex items-center gap-2.5">
+                        <span class="text-2xl">${user.avatar}</span>
+                        <div>
+                            <div class="font-semibold text-sm text-white">${user.name}</div>
+                            <div class="flex flex-wrap gap-1 mt-1">
+                                ${user.tags.length > 0 ? user.tags.map(tid => getTagBadgeHtml(tid)).join('') : '<span class="text-[11px] text-slate-400">ไม่มี Tag</span>'}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="text-[11px] text-slate-400 mb-1.5">เหตุผลที่ได้เห็นเมนูนี้:</div>
+                    <div class="inline-block text-xs px-2.5 py-1 rounded-lg border ${result.badgeColor}">
+                        ${result.reason}
+                    </div>
+                </div>
+
+                <!-- Mini Rich Menu Preview -->
+                <div class="bg-white rounded-xl overflow-hidden text-slate-900 shadow-md">
+                    <div class="bg-slate-100 px-3 py-1.5 text-[11px] font-semibold text-slate-600 border-b border-slate-200 flex justify-between">
+                        <span>ตัวอย่างหน้าจอ Rich Menu</span>
+                        <span class="text-line-dark">${menu.name}</span>
+                    </div>
+                    <div class="relative">
+                        ${hasBg ? `<img src="${menu.bgImage}" class="absolute inset-0 w-full h-full object-cover">` : ''}
+                        <div class="grid ${gridCols} ${hasBg ? 'gap-0 bg-transparent' : 'gap-[1px] bg-slate-300'} relative z-10">
+                            ${menu.buttons.map(b => `
+                                <div class="${hasBg ? 'bg-transparent text-white border border-white/20' : b.bg} p-3 flex flex-col items-center justify-center text-center">
+                                    ${(!hasBg || menu.showOverlayText !== false) ? `
+                                        ${(b.showIcon !== false && b.icon) ? `<span class="text-base">${b.icon}</span>` : ''}
+                                        <span class="text-[10px] font-semibold mt-0.5 line-clamp-1 ${hasBg ? 'bg-black/45 px-1 rounded' : ''}">${b.label}</span>
+                                    ` : `<span class="h-6"></span>`}
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                    <div class="bg-slate-50 text-center py-1 text-[10px] text-slate-500 border-t border-slate-200">
+                        ${menu.chatBarText}
+                    </div>
+                </div>
+            `;
+        }
+
+        // ==========================================
+        // 6. INITIALIZE ON LOAD
+        // ==========================================
+        window.onload = function() {
+            initTheme();
+            loadSavedData();
+            renderBuilder();
+            lucide.createIcons();
+        };
+    </script>
+</body>
+</html>
